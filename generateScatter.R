@@ -8,6 +8,14 @@ library(ggExtra)
 #install.packages("EnvStats")
 #library(EnvStats)
 
+#remove.packages("rJava")
+#install.packages("rJava")
+library(rJava)
+
+#install.packages("devtools")
+#devtools::install_github("janithwanni/scatteR")
+library(scatteR)
+
 # Set a seed for reproducibility
 #set.seed(123) 
 
@@ -48,7 +56,7 @@ GenScatter <- function(n_points, variance, covariance){
 # set parameters
 n <- 400
 v <- 0.1
-r <- 0.6
+r <- -0.6
 
 # calc covariance
 cov <- r * sqrt(v) * sqrt(v)
@@ -57,10 +65,10 @@ print(GenScatter(n, v, cov))
 
 
 for (i in 1:5){
-  v <- i
+  n <- i * 100
   # calc covariance
-  cov <- r * sqrt(v) * sqrt(v)
-  print(cov)
+  #cov <- r * sqrt(v) * sqrt(v)
+  #print(cov)
   
   print(GenScatter(n, v, cov))
 }
@@ -316,174 +324,254 @@ for (i in 1:4){
 
 ############## Bivariate exponential ############## 
 
+GenExpScatter <- function(n_points, r){
+  
+  # generate data
+  x <- rexp(n_points*0.5, rate = r)
+  y <- rexp(n_points*0.5, rate = r)
+  
+  # create df
+  Data <- data.frame(x,y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(Data, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank())  +
+    labs(x = "X",
+         y = "Y")
+  
+  return(simple_plot)
+}
+
 # set parameters
-n_points <- 600
+n_points <- 400
+rate <- 0.1
 
-# generate data
-x <- rexp(n_points, rate = .1)
-y <- rexp(n_points, rate = .1)
-
-# create df
-Data <- data.frame(x,y)
-
-# visualize scatterplot
-simple_plot <- ggplot(Data, aes(x, y))+
-  geom_point(alpha = 0.9) +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) 
-
-simple_plot +
-  labs(x = "X",
-       y = "Y")
+for (i in 1:5){
+  rate <- i*20
+  # calc covariance
+  #cov <- r * sqrt(v) * sqrt(v)
+  print(rate)
+  
+  print(GenExpScatter(n_points, rate))
+}
 
 
 
 ############## Bivariate lognormal ############## 
 
+GenScatter <- function(n_points, ml, sdl){
+  
+  # generate data
+  x <- rlnorm(n_points, meanlog = ml, sdlog = sdl)
+  y <- rlnorm(n_points, meanlog = ml, sdlog = sdl)
+  # dlnorm, plnorm, qlnorm, rlnorm
+  
+  # create df
+  Data <- data.frame(x,y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(Data, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank()) +
+    labs(x = "X",
+         y = "Y")
+  
+  return(simple_plot)
+}
+
 # set parameters
-n_points <- 600
+n_points <- 400
+mlog <- 0
+sdlog <- 0.9
 
-# generate data
-x <- rlnorm(n_points, meanlog = 0, sdlog = 0.5)
-y <- rlnorm(n_points, meanlog = 0, sdlog = 0.5)
-# dlnorm, plnorm, qlnorm, rlnorm
+for (i in 1:5){
+  sdlog <- i * 0.2 - 0.1
+  print(sdlog)
+  
+  print(GenScatter(n_points, mlog, sdlog))
+}
 
-# create df
-Data <- data.frame(x,y)
-
-# visualize scatterplot
-simple_plot <- ggplot(Data, aes(x, y))+
-  geom_point(alpha = 0.9) +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) 
-
-simple_plot +
-  labs(x = "X",
-       y = "Y")
 
 
 ############## Bivariate gamma ############## 
 
-# generate data points
-x <- rgamma(n_points, shape = 10, rate = 10)
-y <- rgamma(n_points, shape = 10, rate = 10)
+GenScatter <- function(n_points, s, r){
+  # generate data points
+  x <- rgamma(n_points, shape = s, rate = r)
+  y <- rgamma(n_points, shape = s, rate = r)
+  
+  # create df
+  df <- data.frame(x,y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(df, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank())  +
+    labs(x = "X",
+         y = "Y")
+}
 
-# create df
-df <- data.frame(x,y)
+n_points <- 400
+shape <- 2
+rate <- 10
 
-# visualize scatterplot
-simple_plot <- ggplot(df, aes(x, y))+
-  geom_point(alpha = 0.9) +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) 
+for (i in 1:5){
+  #n_points <- i * 100
+  #shape <- i 
+  rate <- i *0.5
+  print(rate)
+    
+  print(GenScatter(n_points, shape, rate))
+}
 
-simple_plot +
-  labs(x = "X",
-       y = "Y")
 
 
 ############## Bivariate beta ############## 
 
-# generate data
-x <- rbeta(n_points, shape1 = 1, shape2 = 1, ncp = 0)
-y <- rbeta(n_points, shape1 = 10, shape2 = 10, ncp = 2)
+GenScatter <- function(n_points, s1, s2, n){
+  # generate data
+  x <- rbeta(n_points, shape1 = s1, shape2 = s2, ncp = n)
+  y <- rbeta(n_points, shape1 = s1, shape2 = s2, ncp = n)
+  
+  #plot(y)
+  
+  # create df
+  Data <- data.frame(x,y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(Data, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank()) +
+    labs(x = "X",
+         y = "Y")
+  
+  return(simple_plot)
+}
 
-#plot(y)
+n <- 400
+s1 <- 0.5
+s2 <- 1
+ncp <- 0
 
-# create df
-Data <- data.frame(x,y)
-
-# visualize scatterplot
-simple_plot <- ggplot(Data, aes(x, y))+
-  geom_point(alpha = 0.9) +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) 
-
-simple_plot +
-  labs(x = "X",
-       y = "Y")
-
-
+for (i in 1:5){
+  n <- i * 100
+  #s1 <- i * 0.2
+  #s2 <- i * 0.2
+  #ncp <- i * 2
+  
+  #print(ncp)
+  
+  print(GenScatter(n, s1, s2, ncp))
+}
 
 
 ############## Bivariate uniform ############## 
 
+GenScatter <- function(n_points){
+  # generate data
+  x <- runif(n_points, 0, 10)
+  y <- runif(n_points, 0, 10)
+  
+  # create df
+  Data <- data.frame(x,y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(Data, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank()) +
+    labs(x = "X",
+         y = "Y")
+  
+  return(simple_plot)  
+}
+
 # set parameters
-n_points <- 600
+n_points <- 400
 
-# generate data
-x <- runif(n_points, 0, 10)
-y <- runif(n_points, 0, 10)
 
-# create df
-Data <- data.frame(x,y)
+for (i in 1:5){
+  n_points <- i * 100
+  
+  print(GenScatter(n_points))
+}
 
-# visualize scatterplot
-simple_plot <- ggplot(Data, aes(x, y))+
-  geom_point(alpha = 0.9) +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) 
-
-simple_plot +
-  labs(x = "X",
-       y = "Y")
 
 
 
 ############## Bivariate pareto ############## 
 
-# generate data
-x <- rpareto(n_points, location = 5, shape = 100)
-y <- rpareto(n_points, location = 2, shape = 100)
+GenExpScatter <- function(n_points, l, s){
+  # generate data
+  x <- rpareto(n_points, location = l, shape = s)
+  y <- rpareto(n_points, location = l, shape = s)
+  
+  # create df
+  Data <- data.frame(x,y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(Data, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank())  +
+    labs(x = "X",
+         y = "Y")
+}
 
-# create df
-Data <- data.frame(x,y)
+n <- 400
+l <- 5
+s <- 0.5
 
-# visualize scatterplot
-simple_plot <- ggplot(Data, aes(x, y))+
-  geom_point(alpha = 0.9) +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) 
+for (i in 1:5){
+  n <- i * 100
+  #l <- i * 2 -1
+  #s <- i *0.2 - 0.1
 
-simple_plot +
-  labs(x = "X",
-       y = "Y")
+  print(l)
+  
+  print(GenScatter(n, l, s))
+}
 
 
 
@@ -999,6 +1087,34 @@ grouped_plot +
 grouped_plot +
   stat_ellipse(geom = "polygon", alpha = 0.15, level = 0.95, type = "norm") +
   geom_point(alpha = 1) 
+
+
+
+
+
+
+########## Scagnostics ########## 
+# https://github.com/janithwanni/scatteR
+
+df <- scatteR(measurements = c("Convex" = 0.9),n_points = 400, epochs = 10)
+
+# visualize scatterplot
+ggplot(df, aes(x, y))+
+  geom_point(alpha = 0.9) +
+  theme(panel.border = element_rect(colour = "black"),
+        panel.grid.major = element_blank(),
+        panel.grid.minor = element_blank(),
+        panel.background = element_blank(),
+        axis.ticks.x=element_blank(),
+        axis.text.x=element_blank(),
+        axis.ticks.y=element_blank(),
+        axis.text.y=element_blank()) +
+  labs(x = "X",
+       y = "Y")
+
+
+
+
 
 
 
