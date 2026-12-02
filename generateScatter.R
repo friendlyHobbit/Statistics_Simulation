@@ -1093,27 +1093,335 @@ grouped_plot +
 
 
 
-########## Scagnostics ########## 
-# https://github.com/janithwanni/scatteR
+########## non linear functions ########## 
 
-df <- scatteR(measurements = c("Convex" = 0.9),n_points = 400, epochs = 10)
+# quadratic
+GenQuadratic <- function(n_points, s){
 
-# visualize scatterplot
-ggplot(df, aes(x, y))+
-  geom_point(alpha = 0.9) +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = "X",
-       y = "Y")
+  x <- runif(n_points, -5, 5)
+  y <- x^2 + rnorm(n_points, mean = 0, sd = s)
+  
+  # create df
+  Data <- data.frame(x,y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(Data, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank()) +
+    labs(x = "X",
+         y = "Y")
+  
+  return(simple_plot) 
+}
+
+n <- 400
+sd <- 4
+
+for (i in 1:5) {
+  n <- i*200
+  #sd <- i * 2
+  #print(sd)
+  
+  print(GenQuadratic(n, sd))
+}
 
 
 
+# log rhythmic
+GenLogrhythmic <- function(n_points, s, e){
+  
+  x <- runif(n_points, 0, 5)
+  y <- exp(e * x) + rnorm(n_points, mean = 0, sd = s)
+  
+  # create df
+  Data <- data.frame(x,y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(Data, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank()) +
+    labs(x = "X",
+         y = "Y")
+  
+  return(simple_plot) 
+}
+
+
+n <- 400
+sd <- 1
+exp <- 0.5
+
+for (i in 1:5) {
+  #n <- i *100
+  exp <- i * 0.1 + 0.2
+  print(exp)
+  
+  print(GenLogrhythmic(n, sd, exp))
+}
+
+
+
+# s- curve
+GenScurve <- function(n_points, s, mod){
+  
+  x <- seq(-6, 6, length.out = n_points)
+  y <- 1 / (1 + exp(mod*x)) + rnorm(n_points, mean = 0, sd = s)
+  
+  # create df
+  Data <- data.frame(x,y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(Data, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank()) +
+    labs(x = "X",
+         y = "Y")
+  
+  return(simple_plot) 
+}
+
+
+n <- 400
+sd <- 0.07
+exp_mod <- -1
+
+for(i in 1:5){
+  #n <- i * 100
+  #sd <- i *0.02 + 0.01
+  exp_mod <- i * -0.5
+  print(exp_mod)
+  
+  print(GenScurve(n, sd, exp_mod))
+}
+
+
+
+# signoid
+GenSignoid <- function(n_points, s, p, a){
+  
+  x <- seq(0, p*pi, length.out = n_points)
+  y <- a * sin(x) + rnorm(n_points, 0, s)
+  
+  # create df
+  Data <- data.frame(x,y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(Data, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank()) +
+    labs(x = "X",
+         y = "Y")
+  
+  return(simple_plot)
+}
+
+
+n <- 300
+sd <- 0.2
+p <- 4
+a <- 1
+
+for (i in 1:5) {
+  #n <- i *100
+  #sd <- i * 0.1
+  a <- i * 0.5
+
+  print(GenSignoid(n, sd, p, a))
+}
+
+
+# : Nonlinear data with a specified correlation
+GenScatter <- function(n, s, p){
+  x <- rnorm(n)
+  y <- p * x^3 + rnorm(n, 0, s)
+  
+  # create df
+  Data <- data.frame(x,y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(Data, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank()) +
+    labs(x = "X",
+         y = "Y")
+  
+  return(simple_plot)
+}
+
+n <- 400
+s <- 3
+p <- 3
+
+for(i in 1:5){
+  #s <- i * 2 -1
+  n <- i * 100
+  #p <- i * 0.5
+  
+  print(GenScatter(n, s, p))
+}
+
+
+
+# non linear bivariate normal, skewed
+GenScatter <- function(n_points, cov){
+  
+  Sigma <- matrix(c(1, cov,
+                    cov, 1), 2, 2)
+  
+  dat <- mvrnorm(n_points, mu = c(0, 0), Sigma = Sigma)
+  
+  x <- dat[, 1]
+  y <- dat[, 2]^2
+  
+  # create df
+  Data <- data.frame(x,y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(Data, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank()) +
+    labs(x = "X",
+         y = "Y")
+  
+  return(simple_plot)
+}
+
+
+n <- 400
+m <- 2
+cov <- 0.7
+
+for (i in 1:5) {
+  #n <- i*100
+  cov <- i *0.2 -0.4
+  
+  print(cov)
+  
+  print(GenScatter(n, cov))
+}
+
+
+
+# heteroscedastic relationship - exponential
+GenHeteroExp <- function(n_points, sd_mod, exp_mod){
+  
+  #x <- runif(n_points, 0, 5)
+  x <- rbeta(n, shape1 = 2, shape2 = 5)
+  y <- exp(exp_mod*x) + rnorm(n_points, mean = 0, sd = x*sd_mod)
+  
+  # create df
+  Data <- data.frame(x,y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(Data, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank()) +
+    labs(x = "X",
+         y = "Y")
+  
+  return(simple_plot)
+}
+
+n <- 400
+sd_mod <- 1
+exp_mod <- 3
+
+for (i in 1:5) {
+  #sd_mod <- i * 0.5
+  exp_mod <- i * 0.5 + 1.5
+  #n <- i * 100
+  print(exp_mod)
+  
+  print(GenHeteroExp(n, sd_mod, exp_mod))
+}
+
+
+
+# heteroscedastic relationship - linear
+GenHeteroLin <- function(n_points, sd_mod, lin_mod){
+  x <- rbeta(n_points, shape1 = 2, shape2 = 5)
+  y <- lin_mod*x + rnorm(n_points, mean = 0, sd = x * sd_mod)
+  
+  df <- data.frame(x,y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(df, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank()) +
+    labs(x = "X",
+         y = "Y")
+  
+  return(simple_plot)
+}
+
+lin_mod <- 2
+sd_mod <- 0.5
+n <- 400
+
+for (i in 1:5) {
+  n <- i * 100
+  #sd_mod <- i * 0.2 -0.1
+  #lin_mod <- i
+  #print(sd_mod)
+  
+  print(GenHeteroLin(n, sd_mod, lin_mod))
+}
 
 
 
