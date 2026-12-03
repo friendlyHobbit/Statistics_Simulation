@@ -1096,10 +1096,10 @@ grouped_plot +
 ########## non linear functions ########## 
 
 # quadratic
-GenQuadratic <- function(n_points, s){
+GenQuadratic <- function(n_points, s, a){
 
   x <- runif(n_points, -5, 5)
-  y <- x^2 + rnorm(n_points, mean = 0, sd = s)
+  y <- a*x^2 + rnorm(n_points, mean = 0, sd = s)
   
   # create df
   Data <- data.frame(x,y)
@@ -1123,13 +1123,15 @@ GenQuadratic <- function(n_points, s){
 
 n <- 400
 sd <- 4
+a <- 1
 
 for (i in 1:5) {
-  n <- i*200
-  #sd <- i * 2
-  #print(sd)
+  #n <- i*200
+  sd <- i * 2
+  #a <- i *0.2 + 0.2
+  print(a)
   
-  print(GenQuadratic(n, sd))
+  print(GenQuadratic(n, sd, a))
 }
 
 
@@ -1415,8 +1417,8 @@ sd_mod <- 0.5
 n <- 400
 
 for (i in 1:5) {
-  n <- i * 100
-  #sd_mod <- i * 0.2 -0.1
+  #n <- i * 100
+  sd_mod <- i * 0.2 -0.1
   #lin_mod <- i
   #print(sd_mod)
   
