@@ -3,40 +3,39 @@ library(MASS)
 library(brms)
 #install.packages("ggExtra")
 library(ggExtra)
-# install.packages("bayestestR")
-#library(bayestestR)
-#install.packages("EnvStats")
-#library(EnvStats)
-
-#remove.packages("rJava")
 #install.packages("rJava")
 library(rJava)
-
-#install.packages("devtools")
-#devtools::install_github("janithwanni/scatteR")
 library(scatteR)
+#install.packages("scagnostics")
+library(scagnostics)
 
+
+############## Base functions ############## 
 # Set a seed for reproducibility
-#set.seed(123) 
+set.seed(123) 
 
+Dir <- getwd()
 
-############## Bivariate normal scatterplot ############## 
-
-
-GenScatter <- function(n_points, variance, covariance){
-  # generate data
-  bvnData <- mvrnorm(
-    n = n_points, 
-    mu = c(1, 1), 
-    Sigma = matrix(c(variance, covariance, covariance, variance), 
-                   ncol = 2)
-  )
+NormalizeData <- function(x, y){
+  # Center
+  x <- x - mean(x)
+  y <- y - mean(y)
   
-  # create df
-  bvnData <- as.data.frame(bvnData)
+  # Shared scaling factor preserves shape
+  max_abs <- max(abs(c(x, y)))
   
+  x <- x / max_abs * 0.9
+  y <- y / max_abs * 0.9
+  
+  df <- data.frame(x,y)
+  
+  return(df)
+}
+
+
+DataPlotter <- function(df){
   # visualize scatterplot - neutral
-  simple_plot <- ggplot(bvnData, aes(V1, V2))+
+  simple_plot <- ggplot(df, aes(x, y))+
     geom_point(alpha = 0.9) +
     theme(panel.border = element_rect(colour = "black"),
           panel.grid.major = element_blank(),
@@ -53,24 +52,52 @@ GenScatter <- function(n_points, variance, covariance){
 }
 
 
+
+############## Bivariate normal scatterplot ############## 
+
+
+GenScatter <- function(n_points, variance, correlation){
+  
+  # calc covariance
+  covariance <- correlation * sqrt(variance) * sqrt(variance)
+  
+  # generate data
+  bvnData <- mvrnorm(
+    n = n_points, 
+    mu = c(0, 0), 
+    Sigma = matrix(c(variance, covariance, covariance, variance), 
+                   ncol = 2)
+  )
+
+  # create df
+  bvnData <- as.data.frame(bvnData)
+  df <- NormalizeData(bvnData$V1, bvnData$V2)
+  
+  return(df)
+}
+
 # set parameters
 n <- 400
-v <- 0.1
-r <- -0.6
+r <- -0.9
+v <- 0.8
 
-# calc covariance
-cov <- r * sqrt(v) * sqrt(v)
-print(cov)
-print(GenScatter(n, v, cov))
-
+df <- GenScatter(n, v, r)
+scagnostics(df)
+DataPlotter(df)
 
 for (i in 1:5){
-  n <- i * 100
-  # calc covariance
-  #cov <- r * sqrt(v) * sqrt(v)
-  #print(cov)
+  #n <- i * 200
+  #v <- i * 0.2 
+  #r <- i * 0.2
   
-  print(GenScatter(n, v, cov))
+  DF <- GenScatter(n, v, r)
+  v_str <- gsub("\\.", "", as.character(v))
+  r_str <- gsub("\\.", "", as.character(r))
+  file_name <- paste0(Dir, "/data/scatter_", n, "_v", v_str, "_rneg", r_str, "_i", i, ".csv")
+  #write.csv(DF, file_name, row.names = FALSE)
+  
+  print(scagnostics(DF))
+  print(DataPlotter(DF))
 }
 
 
@@ -85,39 +112,36 @@ GenScatter <- function(n_points, set_sd, set_m1, set_m2){
   # data
   x <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
-  df1 <- data.frame(x,y)
+  df1 <- NormalizeData(x, y)
   
   x <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
-  df2 <- data.frame(x, y)
+  df2 <- NormalizeData(x, y)
   
   clusterData <- rbind(df1, df2)
   
-  # visualize scatterplot - neutral
-  simple_plot <- ggplot(clusterData, aes(x, y))+
-    geom_point(alpha = 0.9) +
-    theme(panel.border = element_rect(colour = "black"),
-          panel.grid.major = element_blank(),
-          panel.grid.minor = element_blank(),
-          panel.background = element_blank(),
-          axis.ticks.x=element_blank(),
-          axis.text.x=element_blank(),
-          axis.ticks.y=element_blank(),
-          axis.text.y=element_blank()) +
-    labs(x = "X",
-         y = "Y")
-  
-  return(simple_plot)
+  return(clusterData)
 }
 
-n_p <- 400
-sd <- 1
+n_p <- 800
+sd <- 0.01
 m1 <- 0
 m2 <- 4
 
+DF <- GenScatter(n_p, sd, m1, m2)
+DataPlotter(DF)
+
+
 for (i in 1:5){
-  print(i)
-  print(GenScatter(n_p, sd, m1, i))
+
+  DF <- GenScatter(n_p, sd, m1, m2)
+  sd_str <- gsub("\\.", "", as.character(sd))
+  file_name <- paste0(Dir, "/data/twocluster_", n_p, "_sd", sd_str, "_i", i, ".csv")
+  #write.csv(DF, file_name, row.names = FALSE)
+  
+  print(scagnostics(DF))
+  print(DataPlotter(DF))
+  
   }
 
 
@@ -130,15 +154,15 @@ GenScatter <- function(n_points, set_sd, set_m1, set_m2){
   # data
   x <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
-  df1 <- data.frame(x,y)
+  df1 <- NormalizeData(x, y)
   
   x <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
-  df2 <- data.frame(x, y)
+  df2 <- NormalizeData(x, y)
   
   x <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
-  df3 <- data.frame(x, y)
+  df3 <- NormalizeData(x, y)
   
   clusterData <- rbind(df1, df2, df3)
   
@@ -157,17 +181,21 @@ GenScatter <- function(n_points, set_sd, set_m1, set_m2){
          y = "Y")
   
   return(simple_plot)
+  #return(clusterData)
 }
 
-
-n_p <- 400
-sd <- 1
+n_p <- 800
+sd <- 0.8
 m1 <- 0
 m2 <- 4
 
-for (i in 1:5){
-  print(i*0.2+0.4)
-  print(GenScatter(i*100, sd, m1, m2))
+for (i in 1:2){
+  #print(GenScatter(n_p, sd, m1, m2))
+  DF <- GenScatter(n_p, sd, m1, m2)
+  sd_str <- gsub("\\.", "", as.character(sd))
+  file_name <- paste0(Dir, "/data/threecluster_", n_p, "_sd", sd_str, "_i", i, ".csv")
+  #write.csv(DF, file_name, row.names = FALSE)
+  print(DF)
 }
 
 
@@ -181,19 +209,19 @@ GenScatter <- function(n_points, set_sd, set_m1, set_m2){
   # data
   x <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
-  df1 <- data.frame(x,y)
+  df1 <- NormalizeData(x, y)
   
   x <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
-  df2 <- data.frame(x, y)
+  df2 <- NormalizeData(x, y)
   
   x <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
-  df3 <- data.frame(x, y)
+  df3 <- NormalizeData(x, y)
   
   x <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
-  df4 <- data.frame(x, y)
+  df4 <- NormalizeData(x, y)
   
   
   clusterData <- rbind(df1, df2, df3, df4)
@@ -212,19 +240,24 @@ GenScatter <- function(n_points, set_sd, set_m1, set_m2){
     labs(x = "X",
          y = "Y")
   
-  return(simple_plot)
+  #return(simple_plot)
+  return(clusterData)
 }
 
 
-n_p <- 400
-sd <- 1
+n_p <- 800
+sd <- 0.8
 m1 <- 0
 m2 <- 4
 
-for (i in 1:5){
-  print(i*0.2+0.4)
-  print(GenScatter(n_p, sd, m1, i))
-}
+print(GenScatter(n_p, sd, m1, m2))
+
+for (i in 1:2){
+  DF <- GenScatter(n_p, sd, m1, m2)
+  sd_str <- gsub("\\.", "", as.character(sd))
+  file_name <- paste0(Dir, "/data/fourcluster_", n_p, "_sd", sd_str, "_i", i, ".csv")
+  write.csv(DF, file_name, row.names = FALSE)
+  }
 
 
 
@@ -373,9 +406,9 @@ GenScatter <- function(n_points, ml, sdl){
   x <- rlnorm(n_points, meanlog = ml, sdlog = sdl)
   y <- rlnorm(n_points, meanlog = ml, sdlog = sdl)
   # dlnorm, plnorm, qlnorm, rlnorm
-  
+
   # create df
-  Data <- data.frame(x,y)
+  Data <- NormalizeData(x, y)
   
   # visualize scatterplot
   simple_plot <- ggplot(Data, aes(x, y))+
@@ -391,19 +424,22 @@ GenScatter <- function(n_points, ml, sdl){
     labs(x = "X",
          y = "Y")
   
-  return(simple_plot)
+  #return(simple_plot)
+  return(Data)
 }
 
 # set parameters
 n_points <- 400
 mlog <- 0
-sdlog <- 0.9
+sdlog <- 0.5
 
-for (i in 1:5){
-  sdlog <- i * 0.2 - 0.1
-  print(sdlog)
-  
-  print(GenScatter(n_points, mlog, sdlog))
+print(GenScatter(n_points, mlog, sdlog))
+
+for (i in 1:2){
+  DF <- GenScatter(n_points, mlog, sdlog)
+  sd_str <- gsub("\\.", "", as.character(sdlog))
+  file_name <- paste0(Dir, "/data/log_", n_points, "sd_log_", sd_str, "_i", i, ".csv")
+  write.csv(DF, file_name, row.names = FALSE)
 }
 
 
@@ -498,8 +534,8 @@ for (i in 1:5){
 
 GenScatter <- function(n_points){
   # generate data
-  x <- runif(n_points, 0, 10)
-  y <- runif(n_points, 0, 10)
+  x <- runif(n_points, 0, 1)
+  y <- runif(n_points, 0, 1)
   
   # create df
   Data <- data.frame(x,y)
@@ -518,17 +554,21 @@ GenScatter <- function(n_points){
     labs(x = "X",
          y = "Y")
   
-  return(simple_plot)  
+  #return(simple_plot)
+  return(Data)
 }
 
 # set parameters
-n_points <- 400
+n_points <- 800
 
-
-for (i in 1:5){
-  n_points <- i * 100
+for (i in 1:16){
+  n_points <- i *50
+  #print(GenScatter(n_points))
   
-  print(GenScatter(n_points))
+  DF <- GenScatter(n_points)
+  sd_str <- gsub("\\.", "", as.character(sd))
+  file_name <- paste0(Dir, "/data/uniform_", n_points, "_i2", ".csv")
+  write.csv(DF, file_name, row.names = FALSE)
 }
 
 
@@ -1095,10 +1135,89 @@ grouped_plot +
 
 ########## non linear functions ########## 
 
+# heteroscedastic relationship - exponential
+GenHeteroExp <- function(n_points, sd_mod, exp_mod){
+  
+  x <- rbeta(n, shape1 = 2, shape2 = 5)
+  y <- exp(exp_mod*x) + rnorm(n_points, mean = 0, sd = x*sd_mod)
+  
+  Data <- NormalizeData(x, y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(Data, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank()) +
+    labs(x = "X",
+         y = "Y")
+  
+  #return(simple_plot)
+  return(Data)
+}
+
+n <- 400
+sd_mod <- 1
+exp_mod <- 3
+
+print(GenHeteroExp(n, sd_mod, exp_mod))
+
+for (i in 1:2) {
+  DF <- GenHeteroExp(n, sd_mod, exp_mod)
+  sd_str <- gsub("\\.", "", as.character(sd_mod))
+  file_name <- paste0(Dir, "/data/hlog_", n, "sd_mod_", sd_str, "_i", i, ".csv")
+  write.csv(DF, file_name, row.names = FALSE)
+}
+
+
+
+# heteroscedastic relationship - linear
+GenHeteroLin <- function(n_points, sd_mod, lin_mod){
+  x <- rbeta(n_points, shape1 = 2, shape2 = 5)
+  y <- lin_mod*x + rnorm(n_points, mean = 0, sd = x * sd_mod)
+  
+  df <- NormalizeData(x, y)
+  
+  # visualize scatterplot
+  simple_plot <- ggplot(df, aes(x, y))+
+    geom_point(alpha = 0.9) +
+    theme(panel.border = element_rect(colour = "black"),
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+          panel.background = element_blank(),
+          axis.ticks.x=element_blank(),
+          axis.text.x=element_blank(),
+          axis.ticks.y=element_blank(),
+          axis.text.y=element_blank()) +
+    labs(x = "X",
+         y = "Y")
+  
+  #return(simple_plot)
+  return(df)
+}
+
+lin_mod <- 2
+sd_mod <- 0.3
+n <- 400
+
+print(GenHeteroLin(n, sd_mod, lin_mod))
+
+for (i in 1:2) {
+  DF <- GenHeteroLin(n, sd_mod, exp_mod)
+  sd_str <- gsub("\\.", "", as.character(sd_mod))
+  file_name <- paste0(Dir, "/data/hlinear_", n, "sd_mod_", sd_str, "_i", i, ".csv")
+  write.csv(DF, file_name, row.names = FALSE)
+}
+
 # quadratic
 GenQuadratic <- function(n_points, s, a){
 
-  x <- runif(n_points, -5, 5)
+  x <- runif(n_points, -1, 1)
   y <- a*x^2 + rnorm(n_points, mean = 0, sd = s)
   
   # create df
@@ -1118,20 +1237,21 @@ GenQuadratic <- function(n_points, s, a){
     labs(x = "X",
          y = "Y")
   
-  return(simple_plot) 
+  #return(simple_plot) 
+  return(Data)
 }
 
 n <- 400
-sd <- 4
+sd <- 0.05
 a <- 1
 
-for (i in 1:5) {
-  #n <- i*200
-  sd <- i * 2
-  #a <- i *0.2 + 0.2
-  print(a)
-  
-  print(GenQuadratic(n, sd, a))
+print(GenQuadratic(n, sd, a))
+
+for (i in 1:2) {
+  DF <- GenQuadratic(n, sd, a)
+  sd_str <- gsub("\\.", "", as.character(sd))
+  file_name <- paste0(Dir, "/data/quad_", n, "_sd", sd_str, "_i", i, ".csv")
+  write.csv(DF, file_name, row.names = FALSE)
 }
 
 
@@ -1346,84 +1466,7 @@ for (i in 1:5) {
 
 
 
-# heteroscedastic relationship - exponential
-GenHeteroExp <- function(n_points, sd_mod, exp_mod){
-  
-  #x <- runif(n_points, 0, 5)
-  x <- rbeta(n, shape1 = 2, shape2 = 5)
-  y <- exp(exp_mod*x) + rnorm(n_points, mean = 0, sd = x*sd_mod)
-  
-  # create df
-  Data <- data.frame(x,y)
-  
-  # visualize scatterplot
-  simple_plot <- ggplot(Data, aes(x, y))+
-    geom_point(alpha = 0.9) +
-    theme(panel.border = element_rect(colour = "black"),
-          panel.grid.major = element_blank(),
-          panel.grid.minor = element_blank(),
-          panel.background = element_blank(),
-          axis.ticks.x=element_blank(),
-          axis.text.x=element_blank(),
-          axis.ticks.y=element_blank(),
-          axis.text.y=element_blank()) +
-    labs(x = "X",
-         y = "Y")
-  
-  return(simple_plot)
-}
 
-n <- 400
-sd_mod <- 1
-exp_mod <- 3
-
-for (i in 1:5) {
-  #sd_mod <- i * 0.5
-  exp_mod <- i * 0.5 + 1.5
-  #n <- i * 100
-  print(exp_mod)
-  
-  print(GenHeteroExp(n, sd_mod, exp_mod))
-}
-
-
-
-# heteroscedastic relationship - linear
-GenHeteroLin <- function(n_points, sd_mod, lin_mod){
-  x <- rbeta(n_points, shape1 = 2, shape2 = 5)
-  y <- lin_mod*x + rnorm(n_points, mean = 0, sd = x * sd_mod)
-  
-  df <- data.frame(x,y)
-  
-  # visualize scatterplot
-  simple_plot <- ggplot(df, aes(x, y))+
-    geom_point(alpha = 0.9) +
-    theme(panel.border = element_rect(colour = "black"),
-          panel.grid.major = element_blank(),
-          panel.grid.minor = element_blank(),
-          panel.background = element_blank(),
-          axis.ticks.x=element_blank(),
-          axis.text.x=element_blank(),
-          axis.ticks.y=element_blank(),
-          axis.text.y=element_blank()) +
-    labs(x = "X",
-         y = "Y")
-  
-  return(simple_plot)
-}
-
-lin_mod <- 2
-sd_mod <- 0.5
-n <- 400
-
-for (i in 1:5) {
-  #n <- i * 100
-  sd_mod <- i * 0.2 -0.1
-  #lin_mod <- i
-  #print(sd_mod)
-  
-  print(GenHeteroLin(n, sd_mod, lin_mod))
-}
 
 
 
