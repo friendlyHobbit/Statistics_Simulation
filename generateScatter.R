@@ -1,12 +1,14 @@
+install.packages("scagnostics")
+install.packages("ggExtra")
+install.packages("rJava")
+install.packages("scatteR")
+
 library(ggplot2)
 library(MASS)
 library(brms)
-#install.packages("ggExtra")
 library(ggExtra)
-#install.packages("rJava")
 library(rJava)
 library(scatteR)
-#install.packages("scagnostics")
 library(scagnostics)
 
 
@@ -77,13 +79,31 @@ GenScatter <- function(n_points, variance, correlation){
 }
 
 # set parameters
-n <- 400
-r <- -0.9
-v <- 0.8
+n <- 800
+r <- 0.5
+v <- 0.2
 
 df <- GenScatter(n, v, r)
 scagnostics(df)
 DataPlotter(df)
+
+
+
+for (i in 1:9){
+  r <- i * 0.1
+  print(r)
+  df <- GenScatter(800, 0.5, r)
+  
+  plotx <- ggplot(df, aes(x)) +
+    geom_density() +
+    ggtitle("x") +
+    xlim(-1, 1) +
+    ylim(0, 2)
+
+  print(plotx)
+}
+
+
 
 for (i in 1:5){
   #n <- i * 200
@@ -102,6 +122,125 @@ for (i in 1:5){
 
 
 
+
+############## calculate outliers ###########
+
+# Mahalanobis outliers: Points that are unusually far from the center of the bivariate distribution.
+MahalanobisOutliers <- function(df){
+
+  # Calculate Mahalanobis distances
+  D2 <- mahalanobis(
+    df[, c("x", "y")],
+    center = colMeans(df[, c("x", "y")]),
+    cov = cov(df[, c("x", "y")])
+  )
+  # Define threshold
+  threshold <- qchisq(0.975, df = 2)
+  # Identify outliers
+  df$outlier <- D2 > threshold
+  
+  return(df)
+}
+
+DF <- MahalanobisOutliers(GenScatter(n, v, r))
+
+ggplot(DF, aes(x, y, color = outlier)) +
+  geom_point() +
+  theme_minimal()
+
+
+# Regression residuals
+RegResOutliers <- function(df){
+  # Fit linear model
+  model <- lm(y ~ x, data = df)
+  # Calculate studentized residuals
+  df$residual <- rstudent(model)
+  # Identify potential outliers
+  df$outlier <- abs(df$residual) > 2
+  
+  return(df)
+}
+
+DF <- RegResOutliers(GenScatter(n, v, r))
+
+# Visualize
+ggplot(DF, aes(x, y, color = outlier)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  theme_minimal()
+
+
+# IQR outlier -  1.5×IQR rule
+IQROutlier <- function(df){
+  Q1_x <- quantile(df$x, probs=c(.25))
+  Q3_x <- quantile(df$x, probs=c(.75))
+  iqr_x <- Q3_x - Q1_x
+  upper_iqr_x <- Q3_x + (1.5 * iqr_x)
+  lower_iqr_x <- Q1_x - (1.5 * iqr_x)
+  df$outlier_x <- df$x < lower_iqr_x | df$x > upper_iqr_x
+  
+  Q1_y <- quantile(df$y, probs=c(.25))
+  Q3_y <- quantile(df$y, probs=c(.75))
+  iqr_y <- Q3_y - Q1_y
+  upper_iqr_y <- Q3_y + (1.5 * iqr_y)
+  lower_iqr_y <- Q1_y - (1.5 * iqr_y)
+  df$outlier_y <- df$y < lower_iqr_y | df$y > upper_iqr_y
+  
+  df$outlier <- df$outlier_x | df$outlier_y
+  
+  return(df)
+}
+
+
+DF <- IQROutlier(GenScatter(n, v, r))
+
+# Visualize
+ggplot(DF, aes(x, y, color = outlier)) +
+  geom_point() +
+  theme_minimal()
+
+
+
+
+# MAD outlier
+MADOutlier <- function(df){
+  lower_bound_x <- median(df$x) - 3 * mad(df$x, constant = 1) # Hampel filter (MAD)
+  upper_bound_x <- median(df$x) + 3 * mad(df$x, constant = 1)
+  df$outlier_y <- df$x < lower_bound_x | df$x > upper_bound_x
+  lower_bound_y <- median(df$y) - 3 * mad(df$y, constant = 1) # Hampel filter (MAD)
+  upper_bound_y <- median(df$y) + 3 * mad(df$y, constant = 1)
+  df$outlier_y <- df$y < lower_bound_y | df$y > upper_bound_y
+  df$outlier <- df$outlier_y | df$outlier_y
+  
+  return(df)
+}
+
+df <- MADOutlier(GenScatter(n, v, r))
+
+# Visualize
+ggplot(df, aes(x, y, color = outlier)) +
+  geom_point() +
+  theme_minimal()
+
+
+# cooks.distance - outlier is > 4/N
+CooksDistOutlier <- function(df){
+  fit = lm(x ~ y,data=df)
+  co <- cooks.distance(fit)
+  df$outlier <- co > (4/nrow(df))
+  
+  return(df)
+}
+
+df <- CooksDistOutlier(GenScatter(n, v, r))
+
+# Visualize
+ggplot(df, aes(x, y, color = outlier)) +
+  geom_point() +
+  theme_minimal()
+
+
+
 ############## 2 cluster scatterplot ############## 
 
 
@@ -112,11 +251,11 @@ GenScatter <- function(n_points, set_sd, set_m1, set_m2){
   # data
   x <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
-  df1 <- NormalizeData(x, y)
+  df1 <- data.frame(x, y)
   
   x <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
-  df2 <- NormalizeData(x, y)
+  df2 <- data.frame(x, y)
   
   clusterData <- rbind(df1, df2)
   
@@ -124,7 +263,7 @@ GenScatter <- function(n_points, set_sd, set_m1, set_m2){
 }
 
 n_p <- 800
-sd <- 0.01
+sd <- 1
 m1 <- 0
 m2 <- 4
 
@@ -146,6 +285,25 @@ for (i in 1:5){
 
 
 
+############## test with kurtosis ############## 
+#install.packages("gnorm")
+library(gnorm)
+
+# beta < 2: Higher kurtosis (heavier tails).
+# beta = 2: Normal distribution (kurtosis = 3).
+# beta > 2: Lower kurtosis (lighter tails).
+
+x <- rgnorm(500, mu = 1, alpha = 1, beta = 3)
+y <- rnorm(500, mean = 1, sd = 1)
+df <- data.frame(x, y)
+
+ggplot(df, aes(x)) +
+  geom_density() + 
+  ggtitle("x") 
+  #xlim(-1, 1) +
+  #ylim(0, 2)
+
+
 ############## 3 cluster scatterplot ############## 
 
 GenScatter <- function(n_points, set_sd, set_m1, set_m2){
@@ -154,15 +312,15 @@ GenScatter <- function(n_points, set_sd, set_m1, set_m2){
   # data
   x <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
-  df1 <- NormalizeData(x, y)
+  df1 <- data.frame(x, y)
   
   x <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
-  df2 <- NormalizeData(x, y)
+  df2 <- data.frame(x, y)
   
   x <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
-  df3 <- NormalizeData(x, y)
+  df3 <- data.frame(x, y)
   
   clusterData <- rbind(df1, df2, df3)
   
@@ -209,19 +367,19 @@ GenScatter <- function(n_points, set_sd, set_m1, set_m2){
   # data
   x <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
-  df1 <- NormalizeData(x, y)
+  df1 <- data.frame(x, y)
   
   x <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
-  df2 <- NormalizeData(x, y)
+  df2 <- data.frame(x, y)
   
   x <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
-  df3 <- NormalizeData(x, y)
+  df3 <- data.frame(x, y)
   
   x <- rnorm(n_points/n_clusters, mean = set_m2, sd = set_sd)
   y <- rnorm(n_points/n_clusters, mean = set_m1, sd = set_sd)
-  df4 <- NormalizeData(x, y)
+  df4 <- data.frame(x, y)
   
   
   clusterData <- rbind(df1, df2, df3, df4)
@@ -335,23 +493,21 @@ for (i in 1:4){
                       level = .95,
                       color = NA))
   # smoothend
-  #print(temp_plot +
-  #        stat_density_2d(geom = "tile", aes(fill = after_stat(density)), contour = FALSE) +
-  #        scale_fill_viridis_c() +
-  #        geom_point(alpha = 1, color = "white") +
-  #        guides(fill = "none") )
+  print(temp_plot +
+          stat_density_2d(geom = "tile", aes(fill = after_stat(density)), contour = FALSE) +
+          scale_fill_viridis_c() +
+          geom_point(alpha = 1, color = "white") +
+          guides(fill = "none") )
   # contours 
   print(temp_plot +
-          #geom_density_2d() +
+          geom_density_2d() +
           geom_point() )
   # elipse
-  #print(temp_plot +
-  #        stat_ellipse(geom = "polygon", alpha = 0.15, level = 0.95, type = "norm") +
-  #        geom_point(alpha = 1) )
+  print(temp_plot +
+          stat_ellipse(geom = "polygon", alpha = 0.15, level = 0.95, type = "norm") +
+          geom_point(alpha = 1) )
   #
 }
-
-
 
 
 
@@ -444,91 +600,6 @@ for (i in 1:2){
 
 
 
-############## Bivariate gamma ############## 
-
-GenScatter <- function(n_points, s, r){
-  # generate data points
-  x <- rgamma(n_points, shape = s, rate = r)
-  y <- rgamma(n_points, shape = s, rate = r)
-  
-  # create df
-  df <- data.frame(x,y)
-  
-  # visualize scatterplot
-  simple_plot <- ggplot(df, aes(x, y))+
-    geom_point(alpha = 0.9) +
-    theme(panel.border = element_rect(colour = "black"),
-          panel.grid.major = element_blank(),
-          panel.grid.minor = element_blank(),
-          panel.background = element_blank(),
-          axis.ticks.x=element_blank(),
-          axis.text.x=element_blank(),
-          axis.ticks.y=element_blank(),
-          axis.text.y=element_blank())  +
-    labs(x = "X",
-         y = "Y")
-}
-
-n_points <- 400
-shape <- 2
-rate <- 10
-
-for (i in 1:5){
-  #n_points <- i * 100
-  #shape <- i 
-  rate <- i *0.5
-  print(rate)
-    
-  print(GenScatter(n_points, shape, rate))
-}
-
-
-
-############## Bivariate beta ############## 
-
-GenScatter <- function(n_points, s1, s2, n){
-  # generate data
-  x <- rbeta(n_points, shape1 = s1, shape2 = s2, ncp = n)
-  y <- rbeta(n_points, shape1 = s1, shape2 = s2, ncp = n)
-  
-  #plot(y)
-  
-  # create df
-  Data <- data.frame(x,y)
-  
-  # visualize scatterplot
-  simple_plot <- ggplot(Data, aes(x, y))+
-    geom_point(alpha = 0.9) +
-    theme(panel.border = element_rect(colour = "black"),
-          panel.grid.major = element_blank(),
-          panel.grid.minor = element_blank(),
-          panel.background = element_blank(),
-          axis.ticks.x=element_blank(),
-          axis.text.x=element_blank(),
-          axis.ticks.y=element_blank(),
-          axis.text.y=element_blank()) +
-    labs(x = "X",
-         y = "Y")
-  
-  return(simple_plot)
-}
-
-n <- 400
-s1 <- 0.5
-s2 <- 1
-ncp <- 0
-
-for (i in 1:5){
-  n <- i * 100
-  #s1 <- i * 0.2
-  #s2 <- i * 0.2
-  #ncp <- i * 2
-  
-  #print(ncp)
-  
-  print(GenScatter(n, s1, s2, ncp))
-}
-
 
 ############## Bivariate uniform ############## 
 
@@ -571,384 +642,6 @@ for (i in 1:16){
   write.csv(DF, file_name, row.names = FALSE)
 }
 
-
-
-
-############## Bivariate pareto ############## 
-
-GenExpScatter <- function(n_points, l, s){
-  # generate data
-  x <- rpareto(n_points, location = l, shape = s)
-  y <- rpareto(n_points, location = l, shape = s)
-  
-  # create df
-  Data <- data.frame(x,y)
-  
-  # visualize scatterplot
-  simple_plot <- ggplot(Data, aes(x, y))+
-    geom_point(alpha = 0.9) +
-    theme(panel.border = element_rect(colour = "black"),
-          panel.grid.major = element_blank(),
-          panel.grid.minor = element_blank(),
-          panel.background = element_blank(),
-          axis.ticks.x=element_blank(),
-          axis.text.x=element_blank(),
-          axis.ticks.y=element_blank(),
-          axis.text.y=element_blank())  +
-    labs(x = "X",
-         y = "Y")
-}
-
-n <- 400
-l <- 5
-s <- 0.5
-
-for (i in 1:5){
-  n <- i * 100
-  #l <- i * 2 -1
-  #s <- i *0.2 - 0.1
-
-  print(l)
-  
-  print(GenScatter(n, l, s))
-}
-
-
-
-
-############## summ stats visualizations ###########
-
-# regression line
-ggplot(bvnData, aes(V1, V2))+
-  geom_point(alpha = 0.9) +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = "X",
-       y = "Y") +                                     
-  stat_smooth(method = "lm",
-              formula = y ~ x,
-              geom = "smooth",
-              se = FALSE)
-
-# regression line + 95 CI band
-ggplot(bvnData, aes(V1, V2))+
-  geom_point(alpha = 0.9) +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = "X",
-       y = "Y") +                                     
-  stat_smooth(method = "lm",
-              formula = y ~ x,
-              geom = "smooth",
-              se = TRUE,
-              level = .95)
-
-# regression 95 CI band
-ggplot(bvnData, aes(V1, V2))+
-  geom_point(alpha = 0.9) +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = "X",
-       y = "Y") +
-  stat_smooth(method = "lm",
-              formula = y ~ x,
-              geom = "smooth",
-              se = TRUE,
-              level = .95,
-              color = NA)
-
-# heatmap
-ggplot(bvnData, aes(V1, V2)) +
-  geom_density_2d_filled() +
-  geom_point(color = "white") +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = "X",
-       y = "Y")
-
-ggplot(bvnData, aes(V1, V2)) +
-  geom_density_2d() +
-  geom_point(alpha = 1) +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = "X",
-       y = "Y")
-
-ggplot(bvnData, aes(V1, V2)) +
-  stat_density_2d(geom = "tile", aes(fill = after_stat(density)), contour = FALSE) +
-  scale_fill_viridis_c() +
-  geom_point(alpha = 1, color = "white") +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = "X",
-       y = "Y")
-
-
-# CI ellipse (levels from https://projecteuclid.org/journalArticle/Download?urlId=10.1214%2F12-STS402)
-ggplot(bvnData, aes(V1, V2)) +
-  stat_ellipse(geom = "polygon", alpha = 0.15, level = 0.95, type = "norm") +
-  stat_ellipse(geom = "polygon", alpha = 0.15, level = 0.68, type = "norm") +
-  stat_ellipse(geom = "polygon", alpha = 0.15, level = 0.40, type = "norm") +
-  geom_point(alpha = 1) +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        axis.line = element_line(colour = "black"),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = "X",
-       y = "Y")
-
-ggplot(bvnData, aes(V1, V2)) +
-  stat_ellipse(geom = "polygon", alpha = 0.15, level = 0.95, type = "norm") +
-  geom_point(alpha = 1) +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        axis.line = element_line(colour = "black"),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = "X",
-       y = "Y")
-
-ggplot(bvnData, aes(V1, V2)) +
-  stat_ellipse(level = 0.95, type = "norm") +
-  geom_point(alpha = 1) +
-  theme(panel.border = element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        axis.line = element_line(colour = "black"),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = "X",
-       y = "Y")
-
-
-# marginal plots
-scatter <- ggplot(bvnData, aes(V1, V2)) +
-  geom_point(alpha = 1) +
-  theme(panel.border =  element_rect(colour = "black"),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = "X",
-       y = "Y")
-
-ggMarginal(scatter,  type="boxplot")
-ggMarginal(scatter, type="density")
-ggMarginal(scatter, type="histogram")
-
-
-
-############## calculate outliers ###########
-
-# IQR outlier - point_size
-iqr_size <- boxplot.stats(bvnData$point_size)$out   #IQR
-Q1 <- quantile(iqr_size, probs=c(.25))
-Q3 <- quantile(iqr_size, probs=c(.75))
-upper_iqr <- Q3 + (1.5 * iqr_size)
-lower_iqr <- Q1 - (1.5 * iqr_size)
-bvnData$iqr_out_size <- bvnData$point_size < lower_iqr | bvnData$point_size > upper_iqr
-
-ggplot(bvnData, aes(V1, V2, color=iqr_out_size))+
-  geom_point(size=point_size) +
-  theme(panel.border = element_blank(),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        axis.line = element_line(colour = "black"),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = NULL,
-       y = NULL,
-       title = "IQR outlier - size",
-       color="outlier")
-
-# MAD outlier - point size
-lower_bound <- median(bvnData$point_size) - 3 * mad(bvnData$point_size, constant = 1) # Hampel filter (MAD)
-upper_bound <- median(bvnData$point_size) + 3 * mad(bvnData$point_size, constant = 1)
-bvnData$mad_out_size <- bvnData$point_size < lower_bound | bvnData$point_size > upper_bound
-
-ggplot(bvnData, aes(V1, V2, color=mad_out_size))+
-  geom_point(size=point_size) +
-  theme(panel.border = element_blank(),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        axis.line = element_line(colour = "black"),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = NULL,
-       y = NULL,
-       title = "MAD outlier - size",
-       color="outlier")
-
-# z score outlier - point size
-z_point_size <- scale(bvnData$point_size)  # Z score
-bvnData$z_out_size <-  z_point_size < -3 | z_point_size > 3   # < -3 or > 3 is considered as extremely rare
-
-ggplot(bvnData, aes(V1, V2, color=z_out_size))+
-  geom_point(size=point_size) +
-  theme(panel.border = element_blank(),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        axis.line = element_line(colour = "black"),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = NULL,
-       y = NULL,
-       title = "Z outlier - size",
-       color="outlier")
-
-
-
-# IQR outlier - color
-iqr_color <- boxplot.stats(bvnData$point_color)$out  #IQR
-Q1 <- quantile(iqr_color, probs=c(.25))
-Q3 <- quantile(iqr_color, probs=c(.75))
-upper_iqr <- Q3 + (1.5 * iqr_color)
-lower_iqr <- Q1 - (1.5 * iqr_color)
-bvnData$iqr_out_color <- bvnData$point_color < lower_iqr | bvnData$point_color > upper_iqr
-
-ggplot(bvnData, aes(V1, V2, color=iqr_out_color))+
-  geom_point() +
-  theme(panel.border = element_blank(),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        axis.line = element_line(colour = "black"),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = NULL,
-       y = NULL,
-       title = "IQR outlier - color",
-       color="outlier")
-
-# z-score outlier - color
-z_point_color <- scale(bvnData$point_color)  # Z score
-summary(z_point_color)
-bvnData$z_out_color <- z_point_color < -3 | z_point_color > 3   # < -3 or > 3 is considered as extremely rare
-
-ggplot(bvnData, aes(V1, V2, color=z_out_color))+
-  geom_point() +
-  theme(panel.border = element_blank(),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        axis.line = element_line(colour = "black"),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = NULL,
-       y = NULL,
-       title = "z-scored outlier - color",
-       color="outlier")
-
-# MAD outlier - color
-lower_bound <- median(bvnData$point_color) - 3 * mad(bvnData$point_color, constant = 1) # Hampel filter (MAD)
-upper_bound <- median(bvnData$point_color) + 3 * mad(bvnData$point_color, constant = 1)
-bvnData$mad_out_color <- bvnData$point_color < lower_bound | bvnData$point_color > upper_bound
-
-ggplot(bvnData, aes(V1, V2, color=mad_out_color))+
-  geom_point() +
-  theme(panel.border = element_blank(),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        axis.line = element_line(colour = "black"),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = NULL,
-       y = NULL,
-       title = "MAD outlier - color",
-       color="outlier")
-
-
-
-# positional outlier BVN
-df <- subset(bvnData, select = c(V1, V2))
-df$md <- mahalanobis(df, colMeans(df), cov(df))
-df$md_p <- pchisq(df$md, df=1, lower.tail=FALSE)
-bvnData$md_out <- ifelse(df$md_p<0.001, TRUE, FALSE)
-
-# scatter with MD outlier
-ggplot(bvnData, aes(V1, V2, color=md_out))+
-  geom_point() +
-  #stat_smooth(aes(group = 1), method = "lm", formula = y ~ x, color="black") +
-  theme(panel.border = element_blank(),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        axis.line = element_line(colour = "black"),
-        panel.background = element_blank(),
-        axis.ticks.x=element_blank(),
-        axis.text.x=element_blank(),
-        axis.ticks.y=element_blank(),
-        axis.text.y=element_blank()) +
-  labs(x = NULL,
-       y = NULL,
-       title = "mahalanobis distance outlier (positional)",
-       color="outlier")
 
 
 
@@ -1134,6 +827,30 @@ grouped_plot +
 
 
 ########## non linear functions ########## 
+
+# circular plot
+GenCircle <- function(n_points, r, s){
+  radius <- rnorm(n_points, mean = r, sd = s)
+  
+  theta <- runif(n_points, 0, 2*pi) 
+  
+  x <- radius * cos(theta)
+  y <- radius * sin(theta)
+  
+  df <- data.frame(x, y)
+  return(df)
+}
+
+
+for (i in 1:5) {
+  df <- GenCircle(2000, 1, 0.1)
+  scagnostics(df)
+  print(DataPlotter(df))
+}
+
+
+
+
 
 # heteroscedastic relationship - exponential
 GenHeteroExp <- function(n_points, sd_mod, exp_mod){
