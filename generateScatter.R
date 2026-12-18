@@ -241,8 +241,29 @@ ggplot(df, aes(x, y, color = outlier)) +
 
 
 
-############## 2 cluster scatterplot ############## 
+############## test with kurtosis ############## 
+#install.packages("gnorm")
+library(gnorm)
 
+# beta < 2: Higher kurtosis (heavier tails).
+# beta = 2: Normal distribution (kurtosis = 3).
+# beta > 2: Lower kurtosis (lighter tails).
+
+x <- rgnorm(500, mu = 1, alpha = 1, beta = 3)
+y <- rgnorm(500, mu = 1, alpha = 1, beta = 3)
+df <- data.frame(x, y)
+
+DataPlotter(df)
+
+ggplot(df, aes(x)) +
+  geom_density() + 
+  ggtitle("x") 
+#xlim(-1, 1) +
+#ylim(0, 2)
+
+
+
+############## 2 cluster scatterplot ############## 
 
 GenScatter <- function(n_points, set_sd, set_m1, set_m2){
   
@@ -284,24 +305,6 @@ for (i in 1:5){
   }
 
 
-
-############## test with kurtosis ############## 
-#install.packages("gnorm")
-library(gnorm)
-
-# beta < 2: Higher kurtosis (heavier tails).
-# beta = 2: Normal distribution (kurtosis = 3).
-# beta > 2: Lower kurtosis (lighter tails).
-
-x <- rgnorm(500, mu = 1, alpha = 1, beta = 3)
-y <- rnorm(500, mean = 1, sd = 1)
-df <- data.frame(x, y)
-
-ggplot(df, aes(x)) +
-  geom_density() + 
-  ggtitle("x") 
-  #xlim(-1, 1) +
-  #ylim(0, 2)
 
 
 ############## 3 cluster scatterplot ############## 
